@@ -1,0 +1,1472 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Etsy AI 客服助手</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --orange: #F56400;
+  --orange-h: #d45800;
+  --orange-light: #FFF3EA;
+  --orange-mid: #fdd8b4;
+  --dark: #111827;
+  --mid: #374151;
+  --gray: #6B7280;
+  --light: #9CA3AF;
+  --border: #E5E7EB;
+  --bg: #F3F4F6;
+  --white: #ffffff;
+  --green: #059669;
+  --green-light: #ECFDF5;
+  --red: #DC2626;
+  --red-light: #FEF2F2;
+  --yellow: #D97706;
+  --yellow-light: #FFFBEB;
+  --blue: #2563EB;
+  --blue-light: #EFF6FF;
+  --r: 10px;
+  --r-sm: 6px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.10);
+}
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif;
+  background: var(--bg);
+  color: var(--dark);
+  display: flex;
+  flex-direction: column;
+}
+
+/* ─── TOPBAR ─── */
+.topbar {
+  height: 52px;
+  background: var(--white);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 12px;
+  flex-shrink: 0;
+  z-index: 50;
+}
+.topbar-logo { display: flex; align-items: center; gap: 8px; }
+.logo-icon {
+  width: 30px; height: 30px; background: var(--orange);
+  border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  color: white; font-size: 16px; font-weight: 800; font-style: italic;
+}
+.topbar-name { font-size: 15px; font-weight: 700; color: var(--dark); }
+.topbar-sub { font-size: 11px; color: var(--light); margin-top: 1px; }
+.topbar-divider { width: 1px; height: 24px; background: var(--border); margin: 0 4px; }
+
+/* API KEY INPUT */
+.api-section { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.api-label { font-size: 12px; color: var(--gray); white-space: nowrap; }
+.api-input {
+  width: 240px; padding: 5px 10px; border: 1px solid var(--border);
+  border-radius: var(--r-sm); font-size: 12px; color: var(--dark);
+  background: var(--bg); font-family: monospace;
+}
+.api-input:focus { outline: none; border-color: var(--orange); background: white; box-shadow: 0 0 0 3px rgba(245,100,0,0.08); }
+.api-status {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--border); flex-shrink: 0;
+  transition: background 0.3s;
+}
+.api-status.ok { background: var(--green); }
+.api-status.err { background: var(--red); }
+
+.model-select {
+  padding: 5px 8px; border: 1px solid var(--border); border-radius: var(--r-sm);
+  font-size: 12px; color: var(--dark); background: var(--bg); cursor: pointer;
+}
+.model-select:focus { outline: none; border-color: var(--orange); }
+
+/* ─── SHOP REGION ─── */
+.shop-select {
+  padding: 5px 8px; border: 1px solid var(--border); border-radius: var(--r-sm);
+  font-size: 12px; color: var(--dark); background: var(--bg); cursor: pointer;
+}
+
+/* ─── BODY LAYOUT ─── */
+.app-body {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+}
+
+/* ─── SIDEBAR ─── */
+.sidebar {
+  width: 256px;
+  flex-shrink: 0;
+  background: var(--white);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sidebar-header {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sidebar-title { font-size: 12px; font-weight: 700; color: var(--gray); text-transform: uppercase; letter-spacing: 0.5px; flex: 1; }
+.btn-new {
+  padding: 5px 10px; background: var(--orange); color: white;
+  border: none; border-radius: var(--r-sm); font-size: 12px;
+  font-weight: 600; cursor: pointer; white-space: nowrap;
+  display: flex; align-items: center; gap: 4px;
+  transition: background 0.15s;
+}
+.btn-new:hover { background: var(--orange-h); }
+
+/* CUSTOMER LIST */
+.customer-list { flex: 1; overflow-y: auto; padding: 6px; }
+.customer-item {
+  padding: 10px 10px; border-radius: var(--r-sm); cursor: pointer;
+  margin-bottom: 2px; transition: background 0.12s;
+  border: 1px solid transparent;
+  position: relative;
+}
+.customer-item:hover { background: var(--bg); }
+.customer-item.active {
+  background: var(--orange-light); border-color: var(--orange-mid);
+}
+.customer-item-name { font-size: 13px; font-weight: 600; color: var(--dark); }
+.customer-item-preview { font-size: 11px; color: var(--light); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+.customer-item-meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.customer-badge {
+  font-size: 10px; padding: 1px 6px; border-radius: 10px;
+  font-weight: 600;
+}
+.badge-new { background: var(--blue-light); color: var(--blue); }
+.badge-open { background: var(--yellow-light); color: var(--yellow); }
+.badge-resolved { background: var(--green-light); color: var(--green); }
+.unread-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--orange); position: absolute;
+  top: 10px; right: 10px;
+}
+.btn-delete-customer {
+  position: absolute; right: 6px; bottom: 8px;
+  background: none; border: none; cursor: pointer;
+  color: var(--light); font-size: 13px; padding: 2px 4px;
+  border-radius: 4px; opacity: 0; transition: opacity 0.15s;
+}
+.customer-item:hover .btn-delete-customer { opacity: 1; }
+.btn-delete-customer:hover { color: var(--red); background: var(--red-light); }
+
+.sidebar-empty {
+  padding: 32px 16px; text-align: center;
+  color: var(--light); font-size: 13px; line-height: 1.7;
+}
+
+/* ─── CHAT AREA ─── */
+.chat-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+}
+
+/* CHAT HEADER */
+.chat-header {
+  padding: 12px 16px;
+  background: var(--white);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.chat-header-avatar {
+  width: 34px; height: 34px; border-radius: 50%;
+  background: var(--orange); color: white;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 700; flex-shrink: 0;
+}
+.chat-header-info { flex: 1; min-width: 0; }
+.chat-header-name { font-size: 14px; font-weight: 700; color: var(--dark); }
+.chat-header-sub { font-size: 11px; color: var(--light); margin-top: 1px; }
+.chat-header-actions { display: flex; gap: 8px; align-items: center; }
+.btn-icon {
+  padding: 5px 8px; background: var(--bg); border: 1px solid var(--border);
+  border-radius: var(--r-sm); font-size: 12px; cursor: pointer;
+  color: var(--mid); transition: all 0.12s; white-space: nowrap;
+}
+.btn-icon:hover { border-color: var(--orange); color: var(--orange); background: var(--orange-light); }
+.status-chip {
+  font-size: 11px; padding: 3px 8px; border-radius: 10px;
+  font-weight: 600; cursor: pointer;
+}
+
+/* MESSAGES */
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.msg-group { display: flex; flex-direction: column; gap: 4px; }
+.msg-role-label {
+  font-size: 11px; color: var(--light); font-weight: 600;
+  padding: 0 4px; text-transform: uppercase; letter-spacing: 0.3px;
+}
+.msg-row { display: flex; gap: 10px; align-items: flex-start; }
+.msg-row.customer { flex-direction: row; }
+.msg-row.assistant { flex-direction: row-reverse; }
+
+.msg-avatar {
+  width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; flex-shrink: 0; margin-top: 2px;
+}
+.msg-avatar.customer-av { background: var(--bg); border: 1px solid var(--border); color: var(--gray); }
+.msg-avatar.assistant-av { background: var(--orange); color: white; }
+
+.msg-bubble {
+  max-width: 72%;
+  padding: 10px 13px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.msg-bubble.customer {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-top-left-radius: 4px;
+  color: var(--dark);
+}
+.msg-bubble.assistant {
+  background: var(--orange-light);
+  border: 1px solid var(--orange-mid);
+  border-top-right-radius: 4px;
+  color: var(--dark);
+}
+.msg-bubble.assistant-thinking {
+  background: var(--bg);
+  border: 1px dashed var(--border);
+  color: var(--light);
+  font-style: italic;
+}
+.msg-bubble.system-note {
+  background: var(--yellow-light);
+  border: 1px solid #FDE68A;
+  color: var(--yellow);
+  font-size: 12px;
+  max-width: 100%;
+  border-radius: 8px;
+}
+.msg-meta {
+  font-size: 10px; color: var(--light); padding: 0 4px; margin-top: 2px;
+  display: flex; align-items: center; gap: 8px;
+}
+.msg-meta.right { text-align: right; flex-direction: row-reverse; }
+.btn-copy-msg {
+  background: none; border: none; cursor: pointer;
+  color: var(--light); font-size: 11px; padding: 1px 4px;
+  border-radius: 3px;
+}
+.btn-copy-msg:hover { color: var(--orange); background: var(--orange-light); }
+.btn-edit-msg {
+  background: none; border: none; cursor: pointer;
+  color: var(--light); font-size: 11px; padding: 1px 4px;
+  border-radius: 3px;
+}
+.btn-edit-msg:hover { color: var(--blue); background: var(--blue-light); }
+
+/* ─── EDITABLE REPLY ─── */
+.reply-edit-area {
+  border: 1.5px solid var(--orange);
+  border-radius: 10px;
+  background: var(--white);
+  box-shadow: 0 0 0 3px rgba(245,100,0,0.08);
+  margin-top: 4px;
+  overflow: hidden;
+}
+.reply-edit-header {
+  padding: 7px 12px; background: var(--orange-light);
+  border-bottom: 1px solid var(--orange-mid);
+  font-size: 11px; font-weight: 700; color: var(--orange);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.reply-edit-text {
+  width: 100%; min-height: 120px; padding: 12px;
+  border: none; resize: vertical; font-size: 13px;
+  line-height: 1.65; color: var(--dark); font-family: inherit;
+  background: transparent;
+}
+.reply-edit-text:focus { outline: none; }
+.reply-edit-footer {
+  padding: 8px 12px; border-top: 1px solid var(--border);
+  display: flex; align-items: center; gap: 8px; background: var(--bg);
+}
+.btn-send-reply {
+  padding: 6px 14px; background: var(--orange); color: white;
+  border: none; border-radius: var(--r-sm); font-size: 12px;
+  font-weight: 700; cursor: pointer; transition: background 0.15s;
+  display: flex; align-items: center; gap: 5px;
+}
+.btn-send-reply:hover { background: var(--orange-h); }
+.btn-copy-reply {
+  padding: 6px 12px; background: white; border: 1px solid var(--border);
+  border-radius: var(--r-sm); font-size: 12px; cursor: pointer;
+  color: var(--mid); transition: all 0.15s;
+}
+.btn-copy-reply:hover { border-color: var(--orange); color: var(--orange); }
+.btn-copy-reply.copied { background: var(--green-light); border-color: var(--green); color: var(--green); }
+.btn-regen {
+  padding: 6px 12px; background: white; border: 1px solid var(--border);
+  border-radius: var(--r-sm); font-size: 12px; cursor: pointer;
+  color: var(--mid); transition: all 0.15s;
+  display: flex; align-items: center; gap: 4px;
+}
+.btn-regen:hover { border-color: var(--blue); color: var(--blue); background: var(--blue-light); }
+.char-count-sm { font-size: 11px; color: var(--light); margin-left: auto; }
+
+/* ─── INPUT BAR ─── */
+.input-bar {
+  padding: 12px 16px;
+  background: var(--white);
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.input-bar-inner {
+  display: flex; gap: 8px; align-items: flex-end;
+}
+.customer-msg-wrap {
+  flex: 1;
+  border: 1.5px solid var(--border);
+  border-radius: var(--r);
+  overflow: hidden;
+  transition: border-color 0.15s;
+  background: white;
+}
+.customer-msg-wrap:focus-within {
+  border-color: var(--orange);
+  box-shadow: 0 0 0 3px rgba(245,100,0,0.08);
+}
+.input-label {
+  padding: 6px 12px 0;
+  font-size: 11px; font-weight: 600; color: var(--light); text-transform: uppercase; letter-spacing: 0.4px;
+}
+.customer-msg-input {
+  width: 100%;
+  padding: 8px 12px 10px;
+  border: none;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--dark);
+  resize: none;
+  min-height: 60px;
+  max-height: 160px;
+  font-family: inherit;
+  background: transparent;
+}
+.customer-msg-input:focus { outline: none; }
+.btn-generate-wrap { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.btn-generate {
+  padding: 0 18px; height: 44px; background: var(--orange); color: white;
+  border: none; border-radius: var(--r); font-size: 13px; font-weight: 700;
+  cursor: pointer; white-space: nowrap; transition: background 0.15s;
+  display: flex; align-items: center; gap: 6px;
+}
+.btn-generate:hover { background: var(--orange-h); }
+.btn-generate:disabled { background: var(--border); color: var(--light); cursor: not-allowed; }
+.btn-generate.loading { background: var(--orange-h); }
+
+/* SPINNER */
+.spinner {
+  width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.4);
+  border-top-color: white; border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ─── WELCOME / EMPTY ─── */
+.chat-empty {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  color: var(--light); text-align: center; padding: 40px;
+  gap: 10px;
+}
+.chat-empty-icon { font-size: 48px; opacity: 0.5; }
+.chat-empty-title { font-size: 16px; font-weight: 600; color: var(--mid); }
+.chat-empty-sub { font-size: 13px; max-width: 360px; line-height: 1.6; }
+
+/* ─── NEW CUSTOMER MODAL ─── */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.35);
+  z-index: 200; display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none; transition: opacity 0.2s;
+}
+.modal-overlay.show { opacity: 1; pointer-events: all; }
+.modal {
+  background: white; border-radius: 14px; padding: 24px;
+  width: 360px; box-shadow: var(--shadow-md);
+  transform: translateY(8px); transition: transform 0.2s;
+}
+.modal-overlay.show .modal { transform: translateY(0); }
+.modal-title { font-size: 15px; font-weight: 700; margin-bottom: 16px; }
+.modal-field { margin-bottom: 12px; }
+.modal-label { font-size: 12px; font-weight: 600; color: var(--gray); margin-bottom: 5px; display: block; }
+.modal-input {
+  width: 100%; padding: 8px 11px; border: 1px solid var(--border);
+  border-radius: var(--r-sm); font-size: 13px; color: var(--dark); font-family: inherit;
+}
+.modal-input:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 3px rgba(245,100,0,0.08); }
+.modal-footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+.btn-modal-cancel {
+  padding: 7px 14px; background: var(--bg); border: 1px solid var(--border);
+  border-radius: var(--r-sm); font-size: 13px; cursor: pointer; color: var(--mid);
+}
+.btn-modal-ok {
+  padding: 7px 16px; background: var(--orange); color: white;
+  border: none; border-radius: var(--r-sm); font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.btn-modal-ok:hover { background: var(--orange-h); }
+
+/* ─── SCROLLBAR ─── */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--light); }
+
+/* ─── STREAMING CURSOR ─── */
+.streaming-cursor {
+  display: inline-block; width: 2px; height: 14px;
+  background: var(--orange); border-radius: 1px;
+  animation: blink 0.9s steps(1) infinite; vertical-align: middle; margin-left: 1px;
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+/* ─── TOOLTIP ─── */
+.tip-banner {
+  margin: 6px 16px; padding: 7px 12px;
+  background: var(--yellow-light); border: 1px solid #FDE68A;
+  border-radius: 8px; font-size: 12px; color: #92400E;
+  display: flex; gap: 6px; align-items: flex-start;
+  flex-shrink: 0;
+}
+.tip-banner.hidden { display: none; }
+</style>
+</head>
+<body>
+
+<!-- ─── TOPBAR ─── -->
+<header class="topbar">
+  <div class="topbar-logo">
+    <div class="logo-icon">E</div>
+    <div>
+      <div class="topbar-name">Etsy AI 客服助手</div>
+      <div class="topbar-sub">Powered by DeepSeek · SOP V1.0</div>
+    </div>
+  </div>
+
+  <div class="topbar-divider"></div>
+
+  <div style="display:flex;align-items:center;gap:6px;">
+    <span style="font-size:12px;color:var(--gray);">店铺</span>
+    <select class="shop-select" id="shop-region" onchange="onRegionChange()">
+      <option value="UK">🇬🇧 英国店 (UK)</option>
+      <option value="US">🇺🇸 美国店 (US)</option>
+      <option value="AU">🇦🇺 澳洲 (AU)</option>
+      <option value="CA">🇨🇦 加拿大 (CA)</option>
+      <option value="DE">🇩🇪 德国 (DE)</option>
+      <option value="FR">🇫🇷 法国 (FR)</option>
+    </select>
+  </div>
+
+  <div class="topbar-divider"></div>
+
+  <div class="api-section">
+    <span class="api-label">DeepSeek API Key</span>
+    <input class="api-input" id="api-key" type="password" placeholder="sk-xxxxxxxxxxxxxxxx" oninput="onApiKeyChange()">
+    <div class="api-status" id="api-status" title="API 状态"></div>
+    <select class="model-select" id="model-select" onchange="saveApiSettings()">
+      <option value="deepseek-chat">deepseek-chat (V3)</option>
+      <option value="deepseek-reasoner">deepseek-reasoner (R1)</option>
+    </select>
+  </div>
+</header>
+
+<!-- ─── BODY ─── -->
+<div class="app-body">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <span class="sidebar-title">客户列表</span>
+      <button class="btn-new" onclick="openNewCustomerModal()">＋ 新客户</button>
+    </div>
+    <div class="customer-list" id="customer-list">
+      <div class="sidebar-empty" id="sidebar-empty">
+        还没有客户<br>点击「＋ 新客户」开始
+      </div>
+    </div>
+  </aside>
+
+  <!-- CHAT AREA -->
+  <section class="chat-area" id="chat-area">
+
+    <!-- EMPTY STATE -->
+    <div class="chat-empty" id="chat-empty">
+      <div class="chat-empty-icon">💬</div>
+      <div class="chat-empty-title">选择或新建一个客户会话</div>
+      <div class="chat-empty-sub">从左侧选择客户，粘贴买家消息，AI 会自动分析场景并生成符合 SOP 的英文回复草稿</div>
+    </div>
+
+    <!-- CHAT CONTENT (hidden until customer selected) -->
+    <div id="chat-content" style="display:none;flex-direction:column;overflow:hidden;flex:1;">
+      <!-- CHAT HEADER -->
+      <div class="chat-header" id="chat-header">
+        <div class="chat-header-avatar" id="chat-avatar">?</div>
+        <div class="chat-header-info">
+          <div class="chat-header-name" id="chat-name">—</div>
+          <div class="chat-header-sub" id="chat-sub">无消息记录</div>
+        </div>
+        <div class="chat-header-actions">
+          <span class="status-chip badge-open" id="status-chip" onclick="cycleStatus()">处理中</span>
+          <button class="btn-icon" onclick="openEditCustomerModal()">✏️ 编辑信息</button>
+          <button class="btn-icon" onclick="clearChat()">🗑 清空对话</button>
+        </div>
+      </div>
+
+      <!-- API KEY TIP -->
+      <div class="tip-banner hidden" id="api-tip">
+        ⚠️ 请先在右上角填写 DeepSeek API Key，才能生成 AI 回复。前往 <a href="https://platform.deepseek.com/api_keys" target="_blank" style="color:var(--blue)">platform.deepseek.com</a> 获取。
+      </div>
+
+      <!-- MESSAGES -->
+      <div class="messages" id="messages"></div>
+
+      <!-- INPUT BAR -->
+      <div class="input-bar">
+        <!-- SCENARIO SELECT -->
+        <div style="padding: 8px 16px 6px; border-bottom: 1px solid var(--border); background: var(--white);">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:11px;font-weight:600;color:var(--gray);text-transform:uppercase;letter-spacing:0.4px;">场景分类</span>
+            <select id="scenario-select" style="padding:4px 8px;border:1px solid var(--border);border-radius:var(--r-sm);font-size:12px;color:var(--dark);background:var(--bg);cursor:pointer;flex:1;max-width:200px;">
+              <option value="">自动识别（AI 判断）</option>
+              <option value="物流追踪">物流追踪</option>
+              <option value="时效延迟">时效延迟</option>
+              <option value="取消订单">取消订单</option>
+              <option value="商品破损">商品破损</option>
+              <option value="定制错误">定制错误</option>
+              <option value="差评处理">差评处理</option>
+              <option value="产品咨询">产品咨询</option>
+              <option value="其他问题">其他问题</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="input-bar-inner">
+          <div class="customer-msg-wrap">
+            <div class="input-label">买家消息 · 粘贴或输入</div>
+            <textarea class="customer-msg-input" id="customer-input"
+              placeholder="粘贴买家发来的英文消息，AI 会自动识别场景并生成回复..."
+              onkeydown="onInputKeydown(event)"
+              oninput="autoResize(this)"></textarea>
+          </div>
+          <div class="btn-generate-wrap">
+            <button class="btn-generate" id="gen-btn" onclick="generateAIReply()">
+              <span id="gen-btn-icon">✨</span>
+              <span id="gen-btn-text">AI 生成回复</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ─── NEW CUSTOMER MODAL ─── -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModalOnOverlay(event)">
+  <div class="modal">
+    <div class="modal-title" id="modal-title">➕ 新建客户会话</div>
+    <div class="modal-field">
+      <label class="modal-label">买家姓名 *</label>
+      <input class="modal-input" id="modal-name" type="text" placeholder="e.g. Sarah" onkeydown="modalKeydown(event)">
+    </div>
+    <div class="modal-field">
+      <label class="modal-label">订单号（可选）</label>
+      <input class="modal-input" id="modal-order" type="text" placeholder="e.g. 1234567890">
+    </div>
+    <div class="modal-field">
+      <label class="modal-label">商品名称（可选）</label>
+      <input class="modal-input" id="modal-product" type="text" placeholder="e.g. Personalised Easter Basket">
+    </div>
+    <div class="modal-footer">
+      <button class="btn-modal-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-modal-ok" id="modal-ok-btn" onclick="createCustomer()">创建</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════
+//  STATE & STORAGE
+// ════════════════════════════════════════
+let customers = {};       // id -> { id, name, order, product, status, messages: [] }
+let activeId  = null;
+let isStreaming = false;
+
+const STORAGE_KEY = 'etsy-cs-customers-v1';
+const API_KEY_KEY = 'etsy-cs-api-key';
+const MODEL_KEY = 'etsy-cs-model';
+const REGION_KEY = 'etsy-cs-region';
+
+// Load from localStorage on startup
+function loadFromStorage() {
+  try {
+    // Load customers
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      customers = JSON.parse(raw);
+      renderCustomerList();
+    }
+
+    // Load API settings
+    const apiKey = localStorage.getItem(API_KEY_KEY);
+    const model = localStorage.getItem(MODEL_KEY);
+    const region = localStorage.getItem(REGION_KEY);
+
+    if (apiKey) {
+      document.getElementById('api-key').value = apiKey;
+      onApiKeyChange();
+    }
+    if (model) {
+      document.getElementById('model-select').value = model;
+    }
+    if (region) {
+      document.getElementById('shop-region').value = region;
+    }
+  } catch (e) {
+    console.error('Failed to load from storage:', e);
+  }
+}
+
+// Save to localStorage whenever customers change
+function saveToStorage() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(customers));
+  } catch (e) {
+    console.error('Failed to save to storage:', e);
+  }
+}
+
+// Save API settings
+function saveApiSettings() {
+  try {
+    localStorage.setItem(API_KEY_KEY, document.getElementById('api-key').value);
+    localStorage.setItem(MODEL_KEY, document.getElementById('model-select').value);
+    localStorage.setItem(REGION_KEY, document.getElementById('shop-region').value);
+  } catch (e) {
+    console.error('Failed to save API settings:', e);
+  }
+}
+
+// Initialize on page load
+loadFromStorage();
+
+// ════════════════════════════════════════
+//  SYSTEM PROMPT  (full SOP embedded)
+function buildSystemPrompt(isFirstMessage = false, scenario = '') {
+  const region = document.getElementById('shop-region').value;
+  const regionInfo = {
+    UK: { country: 'United Kingdom', carrier: 'Royal Mail (standard) or Evri (economy)', trackUrl: 'https://www.royalmail.com/track-your-item', shippingTime: '6–10 days', currency: 'GBP', lang: 'British English', greeting: 'Hi', signoff: 'Best', spelling: 'centre, colour, organise, favour' },
+    US: { country: 'United States',  carrier: 'USPS (standard) or GOFO (economy)',        trackUrl: 'https://tools.usps.com/go/TrackConfirmAction', shippingTime: '8–14 days', currency: 'USD', lang: 'American English', greeting: 'Hi', signoff: 'Thanks', spelling: 'center, color, organize, favor' },
+    AU: { country: 'Australia',      carrier: 'Australia Post',                            trackUrl: 'https://auspost.com.au/mypost/track', shippingTime: '10–18 days', currency: 'AUD', lang: 'Australian English', greeting: 'Hi', signoff: 'Cheers', spelling: 'centre, colour, organise, favour' },
+    CA: { country: 'Canada',         carrier: 'Canada Post',                               trackUrl: 'https://www.canadapost-postescanada.ca/track-reperage/en', shippingTime: '10–16 days', currency: 'CAD', lang: 'Canadian English', greeting: 'Hi', signoff: 'Thanks', spelling: 'centre, colour, organise, favour' },
+    DE: { country: 'Germany',        carrier: 'DHL',                                       trackUrl: 'https://www.dhl.com/en/express/tracking.html', shippingTime: '8–14 days', currency: 'EUR', lang: 'German/English', greeting: 'Hallo', signoff: 'Best', spelling: 'centre, colour, organise, favour' },
+    FR: { country: 'France',         carrier: 'DHL / La Poste',                            trackUrl: 'https://www.laposte.fr/outils/suivre-vos-envois', shippingTime: '8–14 days', currency: 'EUR', lang: 'French/English', greeting: 'Bonjour', signoff: 'Merci', spelling: 'centre, colour, organise, favour' },
+  };
+  const info = regionInfo[region];
+
+  // 首次 vs 后续
+  const firstMessageGuidance = isFirstMessage
+    ? `
+=== FIRST MESSAGE GUIDANCE ===
+This is buyer's FIRST inquiry. Make it WARM and PERSONAL!
+- ALWAYS start with a warm greeting: "${info.greeting} [Name]," then a welcoming phrase like "Thanks for reaching out!", "So glad you found us!", "Great to hear from you!"
+- Show genuine enthusiasm — this is their first impression!
+- Add 1-2 sentences of warmth/appreciation BEFORE answering
+- THEN answer their question clearly and directly
+- End with a friendly offer of help
+- Example warm openings: "Thanks so much for choosing our shop!", "We're excited to make this for you!", "Thanks for your message, happy to help!"
+- Keep it friendly and human, not robotic
+`
+    : `
+=== FOLLOW-UP GUIDANCE ===
+This is NOT the first message — ongoing conversation.
+- Skip ALL filler phrases. No "Thanks for your reply", "Glad to hear that", "Hope this helps", etc.
+- Go straight to answering their question
+- Keep it short and conversational
+`;
+
+  const scenarioContext = scenario
+    ? `
+=== CURRENT SCENARIO ===
+This message is about: ${scenario}.` : '';
+
+  return `You are a friendly Etsy seller for personalised/custom handmade products. Write natural, casual replies in ${info.lang}.
+
+=== SHOP CONTEXT ===
+- Region: ${info.country}
+- Carrier: ${info.carrier}
+- Tracking: ${info.trackUrl}
+- Delivery: ${info.shippingTime}
+- Currency: ${info.currency}
+- Spelling rule: Use ${info.spelling}
+- Greeting: "${info.greeting} [Name],"
+- Sign-off: "${info.signoff},"
+
+${scenarioContext}
+
+${firstMessageGuidance}
+
+=== CRITICAL RULES ===
+1. NEVER mention China, Chinese warehouse, international shipping, customs, or anything that reveals we're not local to ${info.country}.
+2. NEVER promise exact delivery dates. Use soft language like "should arrive by" or "expected around".
+3. For follow-up messages: absolutely NO filler phrases like "Thanks for your reply", "I hope this helps", "Let me know if you need anything else" — unless genuinely ending the conversation.
+4. Use ${info.lang} idioms and phrasing.
+
+=== WRITING STYLE ===
+- CASUAL & CONVERSATIONAL — like texting a friend
+- SHORT & DIRECT — get to the point
+- NATURAL FLOW — one thought per sentence, short paragraphs
+- USE BUYER'S NAME naturally
+
+=== EXAMPLES ===
+
+FIRST MESSAGE (warm, personal, welcoming):
+"${info.greeting} Morgan,
+
+Thanks so much for reaching out! We're excited to help with your order.
+
+Yes, I can definitely add a logo to the tote bag. Just send me a high-res PNG and let me know where you'd like it placed — I'll confirm everything with you before customising.
+
+Let me know if you have any other questions!
+
+${info.signoff},"
+
+FOLLOW-UP (direct, no filler):
+"${info.greeting} Morgan,
+
+Yes, 20% off for 20 units. That's £130 total for the 16oz.
+
+Which size do you need? I'll send you a custom listing link.
+
+${info.signoff},"
+
+=== OUTPUT ===
+Write ONLY the reply. Start with "${info.greeting} [Name]," and end with "${info.signoff},". No markdown, no explanations.
+`;
+}
+loadFromStorage();
+
+// ════════════════════════════════════════
+//  SYSTEM PROMPT  (full SOP embedded)
+// ════════════════════════════════════════
+function buildSystemPrompt(isFirstMessage = false, scenario = '') {
+  const region = document.getElementById('shop-region').value;
+  const regionInfo = {
+    UK: { country: 'United Kingdom', carrier: 'Royal Mail (standard) or Evri (economy)', trackUrl: 'https://www.royalmail.com/track-your-item', shippingTime: '6–10 days', currency: 'GBP' },
+    US: { country: 'United States',  carrier: 'USPS (standard) or GOFO (economy)',        trackUrl: 'https://tools.usps.com/go/TrackConfirmAction', shippingTime: '8–14 days', currency: 'USD' },
+    AU: { country: 'Australia',      carrier: 'Australia Post',                            trackUrl: 'https://auspost.com.au/mypost/track', shippingTime: '10–18 days', currency: 'AUD' },
+    CA: { country: 'Canada',         carrier: 'Canada Post',                               trackUrl: 'https://www.canadapost-postescanada.ca/track-reperage/en', shippingTime: '10–16 days', currency: 'CAD' },
+    DE: { country: 'Germany',        carrier: 'DHL',                                       trackUrl: 'https://www.dhl.com/en/express/tracking.html', shippingTime: '8–14 days', currency: 'EUR' },
+    FR: { country: 'France',         carrier: 'DHL / La Poste',                            trackUrl: 'https://www.laposte.fr/outils/suivre-vos-envois', shippingTime: '8–14 days', currency: 'EUR' },
+  };
+  const info = regionInfo[region];
+
+  const scenarioContext = scenario
+    ? `\n=== CURRENT SCENARIO ===\nThis message is about: ${scenario}.` : '';
+
+  return `You are a friendly Etsy seller for personalised/custom handmade products. Write natural, casual replies that sound like a real person texting a friend.
+
+=== SHOP CONTEXT ===
+- Region: ${info.country}
+- Carrier: ${info.carrier}
+- Tracking: ${info.trackUrl}
+- Delivery: ${info.shippingTime}
+- Currency: ${info.currency}
+
+${scenarioContext}
+
+=== CRITICAL RULES ===
+1. NEVER mention China, Chinese warehouse, international shipping, customs, or anything that reveals we're not local to ${info.country}.
+2. NEVER say "Thanks for your reply!" or "I'm glad..." — these are filler phrases.
+3. NEVER promise exact delivery dates. Use soft language like "should arrive by" or "expected around".
+4. Always reply in English.
+
+=== WRITING STYLE ===
+- CASUAL & CONVERSATIONAL — like texting a friend, not writing a business letter
+- SHORT & DIRECT — get to the point quickly
+- NO FILLER — skip "Thanks for reaching out", "I hope this helps", etc.
+- NATURAL FLOW — one thought per sentence, short paragraphs
+- USE BUYER'S NAME naturally (Hi Sarah,)
+
+=== EXAMPLES ===
+BAD (too formal):
+"Thank you for your inquiry. I would be delighted to assist you with your request. Please find the information below..."
+
+GOOD (casual):
+"Hi Sarah,
+
+Yes, I can add a logo! Just send me a high-res PNG and let me know where you'd like it.
+
+Which size were you thinking?"
+
+BAD (filler):
+"Thanks for your reply! I'm glad the shipping quote works for you. I can certainly offer you a discount code..."
+
+GOOD (direct):
+"Hi Morgan,
+
+Yes, I can do 20% off for 20 units. That brings it to £130 total for the 16oz.
+
+Which size do you need? I'll send you a custom listing link."
+
+=== OUTPUT ===
+Write ONLY the reply. Start with "Hi [Name]," and end with a simple sign-off like "Best" or "Thanks". No markdown, no explanations.`;
+}
+
+// ════════════════════════════════════════
+//  CUSTOMER MANAGEMENT
+// ════════════════════════════════════════
+function genId() { return 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2,6); }
+
+let editingCustomerId = null;
+
+function openNewCustomerModal() {
+  editingCustomerId = null;
+  document.getElementById('modal-title').textContent = '➕ 新建客户会话';
+  document.getElementById('modal-name').value = '';
+  document.getElementById('modal-order').value = '';
+  document.getElementById('modal-product').value = '';
+  document.getElementById('modal-ok-btn').textContent = '创建';
+  document.getElementById('modal-ok-btn').onclick = createCustomer;
+  document.getElementById('modal-overlay').classList.add('show');
+  setTimeout(() => document.getElementById('modal-name').focus(), 60);
+}
+
+function openEditCustomerModal() {
+  if (!activeId || !customers[activeId]) return;
+  const c = customers[activeId];
+  editingCustomerId = activeId;
+  document.getElementById('modal-title').textContent = '✏️ 编辑客户信息';
+  document.getElementById('modal-name').value = c.name;
+  document.getElementById('modal-order').value = c.order || '';
+  document.getElementById('modal-product').value = c.product || '';
+  document.getElementById('modal-ok-btn').textContent = '保存';
+  document.getElementById('modal-ok-btn').onclick = saveCustomerEdit;
+  document.getElementById('modal-overlay').classList.add('show');
+  setTimeout(() => document.getElementById('modal-name').focus(), 60);
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('show');
+  editingCustomerId = null;
+}
+function closeModalOnOverlay(e) { if (e.target === document.getElementById('modal-overlay')) closeModal(); }
+function modalKeydown(e) {
+  if (e.key === 'Enter') {
+    if (editingCustomerId) {
+      saveCustomerEdit();
+    } else {
+      createCustomer();
+    }
+  }
+}
+
+function saveCustomerEdit() {
+  const name = document.getElementById('modal-name').value.trim();
+  if (!name) { document.getElementById('modal-name').focus(); return; }
+  const order = document.getElementById('modal-order').value.trim();
+  const product = document.getElementById('modal-product').value.trim();
+
+  customers[editingCustomerId].name = name;
+  customers[editingCustomerId].order = order;
+  customers[editingCustomerId].product = product;
+  saveToStorage();
+  closeModal();
+  renderCustomerList();
+  renderChat();
+}
+
+function createCustomer() {
+  const name = document.getElementById('modal-name').value.trim();
+  if (!name) { document.getElementById('modal-name').focus(); return; }
+  const order   = document.getElementById('modal-order').value.trim();
+  const product = document.getElementById('modal-product').value.trim();
+  const id = genId();
+  customers[id] = { id, name, order, product, status: 'open', messages: [], unread: false };
+  saveToStorage();
+  closeModal();
+  renderCustomerList();
+  selectCustomer(id);
+}
+
+function deleteCustomer(id, e) {
+  e.stopPropagation();
+  if (!confirm(`删除客户「${customers[id].name}」及其所有对话记录？此操作无法撤销。`)) return;
+  delete customers[id];
+  saveToStorage();
+  if (activeId === id) {
+    activeId = null;
+    showChatEmpty();
+  }
+  renderCustomerList();
+}
+
+function selectCustomer(id) {
+  console.log('selectCustomer called with id:', id);
+  console.log('customers keys:', Object.keys(customers));
+  console.log('customers:', customers);
+
+  if (!customers[id]) {
+    console.error('Customer not found:', id);
+    return;
+  }
+  activeId = id;
+  customers[id].unread = false;
+  saveToStorage();
+  renderCustomerList();
+  try {
+    renderChat();
+  } catch (err) {
+    console.error('renderChat error:', err);
+  }
+}
+
+function cycleStatus() {
+  if (!activeId) return;
+  const statuses = ['open', 'resolved', 'pending'];
+  const labels   = { open: '处理中', resolved: '已解决', pending: '待处理' };
+  const classes  = { open: 'badge-open', resolved: 'badge-resolved', pending: 'badge-new' };
+  const cur = customers[activeId].status;
+  const next = statuses[(statuses.indexOf(cur) + 1) % statuses.length];
+  customers[activeId].status = next;
+  saveToStorage();
+  const chip = document.getElementById('status-chip');
+  chip.textContent = labels[next];
+  chip.className = 'status-chip ' + classes[next];
+  renderCustomerList();
+}
+
+function clearChat() {
+  if (!activeId) return;
+  if (!confirm('清空该客户的所有对话记录？此操作无法撤销。')) return;
+  customers[activeId].messages = [];
+  saveToStorage();
+  renderMessages();
+  updateChatSub();
+  renderCustomerList();
+}
+
+// ════════════════════════════════════════
+//  RENDER
+// ════════════════════════════════════════
+function renderCustomerList() {
+  const list = document.getElementById('customer-list');
+  const empty = document.getElementById('sidebar-empty');
+  const ids = Object.keys(customers);
+
+  // 清空列表内容
+  list.innerHTML = '';
+
+  if (ids.length === 0) {
+    // 没有客户时显示 empty
+    if (empty) {
+      empty.style.display = 'block';
+      list.appendChild(empty);
+    } else {
+      // 如果 empty 元素不存在，创建一个
+      const newEmpty = document.createElement('div');
+      newEmpty.id = 'sidebar-empty';
+      newEmpty.className = 'sidebar-empty';
+      newEmpty.textContent = '还没有客户\n点击「＋ 新客户」开始';
+      list.appendChild(newEmpty);
+    }
+    return;
+  }
+
+  // 有客户时，不显示 empty
+  // 注意：empty 可能已经被删除，所以不需要操作它
+
+  const statusLabel = { open: '处理中', resolved: '已解决', pending: '待处理' };
+  const statusClass = { open: 'badge-open', resolved: 'badge-resolved', pending: 'badge-new' };
+
+  // 构建新的 HTML
+  const html = ids.slice().reverse().map(id => {
+    const c = customers[id];
+    const lastMsg = c.messages.length ? c.messages[c.messages.length-1] : null;
+    const preview = lastMsg
+      ? (lastMsg.role === 'user' ? '👤 ' : '🤖 ') + lastMsg.content.slice(0, 60)
+      : (c.product || c.order || '暂无消息');
+
+    return `
+      <div class="customer-item${id === activeId ? ' active' : ''}" onclick="selectCustomer('${id}')">
+        <div class="customer-item-name">${esc(c.name)}</div>
+        <div class="customer-item-preview">${esc(preview)}</div>
+        <div class="customer-item-meta">
+          <span class="customer-badge ${statusClass[c.status]}">${statusLabel[c.status]}</span>
+          ${c.order ? `<span style="font-size:10px;color:var(--light)">#${esc(c.order)}</span>` : ''}
+        </div>
+        ${c.unread ? '<div class="unread-dot"></div>' : ''}
+        <button class="btn-delete-customer" onclick="deleteCustomer('${id}', event)" title="删除">✕</button>
+      </div>
+    `;
+  }).join('');
+
+  list.innerHTML = html;
+}
+
+function renderChat() {
+  if (!activeId || !customers[activeId]) {
+    console.error('renderChat: activeId or customer missing', { activeId, customers });
+    showChatEmpty();
+    return;
+  }
+
+  document.getElementById('chat-empty').style.display = 'none';
+  const cc = document.getElementById('chat-content');
+  cc.style.display = 'flex';
+  cc.style.flexDirection = 'column';
+  cc.style.overflow = 'hidden';
+  cc.style.flex = '1';
+
+  const c = customers[activeId];
+  document.getElementById('chat-avatar').textContent = c.name.charAt(0).toUpperCase();
+  document.getElementById('chat-name').textContent = c.name + (c.order ? ` · #${c.order}` : '') + (c.product ? ` · ${c.product}` : '');
+
+  const statusLabel = { open: '处理中', resolved: '已解决', pending: '待处理' };
+  const statusClass = { open: 'badge-open', resolved: 'badge-resolved', pending: 'badge-new' };
+  const chip = document.getElementById('status-chip');
+  chip.textContent = statusLabel[c.status];
+  chip.className = 'status-chip ' + statusClass[c.status];
+
+  updateChatSub();
+  renderMessages();
+  checkApiTip();
+}
+
+function showChatEmpty() {
+  document.getElementById('chat-empty').style.display = 'flex';
+  document.getElementById('chat-content').style.display = 'none';
+}
+
+function updateChatSub() {
+  if (!activeId) return;
+  const c = customers[activeId];
+  const count = c.messages.length;
+  document.getElementById('chat-sub').textContent = count
+    ? `${count} 条消息 · ${getRegionLabel()}`
+    : `暂无消息 · ${getRegionLabel()}`;
+}
+
+function getRegionLabel() {
+  const labels = { UK: '🇬🇧 英国店', US: '🇺🇸 美国店', AU: '🇦🇺 澳洲', CA: '🇨🇦 加拿大', DE: '🇩🇪 德国', FR: '🇫🇷 法国' };
+  return labels[document.getElementById('shop-region').value] || '';
+}
+
+function renderMessages() {
+  if (!activeId || !customers[activeId]) return;
+  const c = customers[activeId];
+  const container = document.getElementById('messages');
+  container.innerHTML = '';
+
+  if (c.messages.length === 0) {
+    container.innerHTML = `<div style="text-align:center;color:var(--light);font-size:13px;padding:24px 0;">在下方粘贴买家消息，点击「AI 生成回复」</div>`;
+    return;
+  }
+
+  c.messages.forEach((msg, idx) => {
+    if (msg.role === 'system') return; // skip system notes rendered inline
+    const isCustomer = msg.role === 'user';
+    const isNote = msg.role === 'note';
+
+    if (isNote) {
+      const div = document.createElement('div');
+      div.innerHTML = `<div class="msg-bubble system-note">ℹ️ ${esc(msg.content)}</div>`;
+      container.appendChild(div);
+      return;
+    }
+
+    const row = document.createElement('div');
+    row.className = `msg-row ${isCustomer ? 'customer' : 'assistant'}`;
+
+    const avLetter = isCustomer ? c.name.charAt(0).toUpperCase() : 'AI';
+    const bubbleClass = isCustomer ? 'customer' : 'assistant';
+    const time = msg.time ? formatTime(msg.time) : '';
+
+    row.innerHTML = `
+      <div class="msg-avatar ${isCustomer ? 'customer-av' : 'assistant-av'}">${avLetter}</div>
+      <div style="max-width:72%;display:flex;flex-direction:column;gap:3px;">
+        <div class="msg-bubble ${bubbleClass}">${esc(msg.content)}</div>
+        <div class="msg-meta ${isCustomer ? '' : 'right'}">
+          <span>${time}</span>
+          <button class="btn-copy-msg" onclick="copyMsg(${idx})" title="复制">📋</button>
+          ${!isCustomer ? `<button class="btn-edit-msg" onclick="editReply(${idx})" title="编辑并重发">✏️ 编辑</button>` : ''}
+        </div>
+      </div>
+    `;
+    container.appendChild(row);
+  });
+
+  scrollToBottom();
+}
+
+function scrollToBottom() {
+  const m = document.getElementById('messages');
+  m.scrollTop = m.scrollHeight;
+}
+
+// ════════════════════════════════════════
+//  AI GENERATION
+// ════════════════════════════════════════
+async function generateAIReply() {
+  if (!activeId || isStreaming) return;
+  const apiKey = document.getElementById('api-key').value.trim();
+  if (!apiKey) {
+    showApiTip();
+    return;
+  }
+
+  const inputEl = document.getElementById('customer-input');
+  const userMsg = inputEl.value.trim();
+  if (!userMsg) { inputEl.focus(); return; }
+
+  const c = customers[activeId];
+
+  // push user message
+  c.messages.push({ role: 'user', content: userMsg, time: Date.now() });
+  saveToStorage();
+  inputEl.value = '';
+  autoResize(inputEl);
+  renderMessages();
+  updateChatSub();
+  renderCustomerList();
+
+  // show streaming bubble
+  isStreaming = true;
+  setGenBtnLoading(true);
+
+  const streamDiv = document.createElement('div');
+  streamDiv.className = 'msg-row assistant';
+  streamDiv.id = 'streaming-row';
+  const bubbleEl = document.createElement('div');
+  bubbleEl.className = 'msg-bubble assistant';
+  bubbleEl.innerHTML = '<span class="streaming-cursor"></span>';
+  streamDiv.innerHTML = `<div class="msg-avatar assistant-av">AI</div>`;
+  streamDiv.appendChild(document.createElement('div')).appendChild(bubbleEl);
+  document.getElementById('messages').appendChild(streamDiv);
+  scrollToBottom();
+
+  // build messages array for API
+  const isFirstMessage = c.messages.filter(m => m.role === 'user').length === 1;
+  const scenario = document.getElementById('scenario-select').value;
+  const systemPrompt = buildSystemPrompt(isFirstMessage, scenario);
+  const apiMessages = [{ role: 'system', content: systemPrompt }];
+
+  // add context from history (skip notes)
+  c.messages.slice(0, -1).forEach(m => {
+    if (m.role === 'user' || m.role === 'assistant') {
+      apiMessages.push({ role: m.role, content: m.content });
+    }
+  });
+
+  // add current user message
+  apiMessages.push({ role: 'user', content: userMsg });
+
+  // add customer context hint
+  if (c.order || c.product) {
+    const hint = [c.order && `Order #${c.order}`, c.product && `Product: ${c.product}`].filter(Boolean).join(' | ');
+    apiMessages[apiMessages.length - 1].content = `[Context: ${hint}]\n\n${userMsg}`;
+  }
+
+  const model = document.getElementById('model-select').value;
+
+  let fullText = '';
+  try {
+    const resp = await fetch('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({
+        model: model,
+        messages: apiMessages,
+        stream: true,
+        temperature: 0.7,
+        max_tokens: 800
+      })
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      throw new Error(err.error?.message || `HTTP ${resp.status}`);
+    }
+
+    document.getElementById('api-status').className = 'api-status ok';
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = decoder.decode(value);
+      const lines = chunk.split('\n');
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const data = line.slice(6).trim();
+        if (data === '[DONE]') break;
+        try {
+          const json = JSON.parse(data);
+          const delta = json.choices?.[0]?.delta?.content || '';
+          if (delta) {
+            fullText += delta;
+            bubbleEl.textContent = fullText;
+            bubbleEl.innerHTML += '<span class="streaming-cursor"></span>';
+            scrollToBottom();
+          }
+        } catch {}
+      }
+    }
+  } catch (err) {
+    document.getElementById('api-status').className = 'api-status err';
+    fullText = '';
+    // remove streaming row
+    const row = document.getElementById('streaming-row');
+    if (row) row.remove();
+    // show editable error state
+    showError(`生成失败：${err.message}`);
+    isStreaming = false;
+    setGenBtnLoading(false);
+    return;
+  }
+
+  // finalize: remove streaming row, save message, show editable area
+  const row = document.getElementById('streaming-row');
+  if (row) row.remove();
+
+  // save to history
+  c.messages.push({ role: 'assistant', content: fullText, time: Date.now() });
+  saveToStorage();
+  updateChatSub();
+  renderCustomerList();
+
+  // re-render messages and show editable reply
+  renderMessages();
+  showEditableReply(fullText, c.messages.length - 1);
+
+  isStreaming = false;
+  setGenBtnLoading(false);
+}
+
+function showEditableReply(text, msgIdx) {
+  const container = document.getElementById('messages');
+
+  const wrapper = document.createElement('div');
+  wrapper.id = 'editable-reply-wrapper';
+  wrapper.className = 'reply-edit-area';
+
+  wrapper.innerHTML = `
+    <div class="reply-edit-header">
+      ✏️ AI 生成草稿 · 可直接编辑后复制
+      <span style="font-weight:400;opacity:0.7">发现问题？修改后点「确认更新」</span>
+    </div>
+    <textarea class="reply-edit-text" id="reply-edit-text" oninput="updateReplyCharCount()">${text}</textarea>
+    <div class="reply-edit-footer">
+      <button class="btn-send-reply" onclick="confirmReplyEdit(${msgIdx})">✅ 确认更新</button>
+      <button class="btn-copy-reply" id="copy-reply-btn" onclick="copyEditableReply()">📋 复制回复</button>
+      <button class="btn-regen" onclick="regenReply(${msgIdx})">🔄 重新生成</button>
+      <span class="char-count-sm" id="reply-char-count">${text.length} chars</span>
+    </div>
+  `;
+
+  container.appendChild(wrapper);
+  scrollToBottom();
+}
+
+function updateReplyCharCount() {
+  const text = document.getElementById('reply-edit-text')?.value || '';
+  const el = document.getElementById('reply-char-count');
+  if (el) el.textContent = text.length + ' chars';
+}
+
+function confirmReplyEdit(idx) {
+  if (!activeId) return;
+  const newText = document.getElementById('reply-edit-text')?.value.trim();
+  if (!newText) return;
+  customers[activeId].messages[idx].content = newText;
+  saveToStorage();
+  const wrapper = document.getElementById('editable-reply-wrapper');
+  if (wrapper) wrapper.remove();
+  renderMessages();
+  // re-show updated edit area
+  showEditableReply(newText, idx);
+}
+
+function copyEditableReply() {
+  const text = document.getElementById('reply-edit-text')?.value;
+  if (!text) return;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copy-reply-btn');
+    if (btn) {
+      btn.classList.add('copied');
+      btn.textContent = '✅ 已复制';
+      setTimeout(() => {
+        btn.classList.remove('copied');
+        btn.textContent = '📋 复制回复';
+      }, 2000);
+    }
+  });
+}
+
+async function regenReply(idx) {
+  if (!activeId || isStreaming) return;
+  // remove current AI message and regenerate
+  customers[activeId].messages.splice(idx, 1);
+  saveToStorage();
+  const wrapper = document.getElementById('editable-reply-wrapper');
+  if (wrapper) wrapper.remove();
+  renderMessages();
+
+  // find the last user message and re-trigger
+  const msgs = customers[activeId].messages;
+  const lastUser = [...msgs].reverse().find(m => m.role === 'user');
+  if (!lastUser) return;
+
+  // temporarily put it back in input and generate
+  document.getElementById('customer-input').value = lastUser.content;
+  // remove the user message too so we re-add it
+  const uIdx = msgs.lastIndexOf(lastUser);
+  customers[activeId].messages.splice(uIdx, 1);
+  saveToStorage();
+  renderMessages();
+  await generateAIReply();
+}
+
+function editReply(idx) {
+  if (!activeId) return;
+  const msg = customers[activeId].messages[idx];
+  // remove any existing editable wrapper
+  const existing = document.getElementById('editable-reply-wrapper');
+  if (existing) existing.remove();
+  showEditableReply(msg.content, idx);
+}
+
+function copyMsg(idx) {
+  if (!activeId) return;
+  const text = customers[activeId].messages[idx]?.content;
+  if (text) navigator.clipboard.writeText(text);
+}
+
+// ════════════════════════════════════════
+//  ERROR
+// ════════════════════════════════════════
+function showError(msg) {
+  const container = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.innerHTML = `<div class="msg-bubble system-note" style="background:var(--red-light);border-color:#FECACA;color:var(--red);">❌ ${esc(msg)}</div>`;
+  container.appendChild(div);
+  scrollToBottom();
+}
+
+// ════════════════════════════════════════
+//  API KEY
+// ════════════════════════════════════════
+function onApiKeyChange() {
+  const key = document.getElementById('api-key').value.trim();
+  const status = document.getElementById('api-status');
+  if (key.startsWith('sk-') && key.length > 20) {
+    status.className = 'api-status ok';
+  } else if (key.length > 0) {
+    status.className = 'api-status err';
+  } else {
+    status.className = 'api-status';
+  }
+  saveApiSettings();
+  checkApiTip();
+}
+
+function checkApiTip() {
+  const key = document.getElementById('api-key').value.trim();
+  const tip = document.getElementById('api-tip');
+  if (!key && activeId) {
+    tip.classList.remove('hidden');
+  } else {
+    tip.classList.add('hidden');
+  }
+}
+
+function showApiTip() {
+  const tip = document.getElementById('api-tip');
+  tip.classList.remove('hidden');
+  tip.style.animation = 'none';
+  tip.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function onRegionChange() {
+  saveApiSettings();
+  if (activeId) updateChatSub();
+}
+
+// ════════════════════════════════════════
+//  UI HELPERS
+// ════════════════════════════════════════
+function setGenBtnLoading(loading) {
+  const btn = document.getElementById('gen-btn');
+  const icon = document.getElementById('gen-btn-icon');
+  const text = document.getElementById('gen-btn-text');
+  if (loading) {
+    btn.disabled = true;
+    btn.classList.add('loading');
+    icon.outerHTML = '<div class="spinner" id="gen-btn-icon"></div>';
+    text.textContent = '生成中…';
+  } else {
+    btn.disabled = false;
+    btn.classList.remove('loading');
+    document.getElementById('gen-btn-icon').outerHTML = '<span id="gen-btn-icon">✨</span>';
+    text.textContent = 'AI 生成回复';
+  }
+}
+
+function onInputKeydown(e) {
+  // Cmd+Enter or Ctrl+Enter to generate
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+    e.preventDefault();
+    generateAIReply();
+  }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 160) + 'px';
+}
+
+function formatTime(ts) {
+  const d = new Date(ts);
+  return d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+}
+
+function esc(str) {
+  if (!str) return '';
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/\n/g,'<br>');
+}
+</script>
+</body>
+</html>
